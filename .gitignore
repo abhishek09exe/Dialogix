@@ -1,0 +1,60 @@
+## ---------- .NET / Backend ----------
+bin/
+obj/
+*.user
+*.suo
+.vs/
+*.dbmdl
+*.dbproj.schemaview
+appsettings.*.local.json
+*.pfx
+
+## ---------- Node / Frontend ----------
+node_modules/
+dist/
+build/
+.vite/
+.next/
+.turbo/
+*.local
+.env
+.env.*
+!.env.example
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+## ---------- Machine Learning ----------
+ml/**/*.zip
+ml/**/*.onnx
+ml/**/models/
+ml/**/*.mlnet
+ml/**/.venv/
+ml/**/__pycache__/
+
+## ---------- Terraform ----------
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.*
+infra/terraform/.terraform.lock.hcl
+infra/terraform/*.tfvars
+!infra/terraform/*.tfvars.example
+
+## ---------- Helm ----------
+infra/helm/**/charts/
+infra/helm/**/*.tgz
+
+## ---------- Kubernetes ----------
+infra/k8s/**/secrets.yaml
+kubeconfig*
+
+## ---------- Docker ----------
+*.env
+docker-compose.override.yml
+
+## ---------- OS / Editor ----------
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+*.swp
