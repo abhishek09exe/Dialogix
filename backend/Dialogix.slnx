@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Dialogix.Api/Dialogix.Api.csproj" />
+    <Project Path="src/Dialogix.Domain/Dialogix.Domain.csproj" />
+    <Project Path="src/Dialogix.Infrastructure/Dialogix.Infrastructure.csproj" />
+  </Folder>
+</Solution>
