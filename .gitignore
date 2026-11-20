@@ -58,3 +58,8 @@ Thumbs.db
 *.log
 .idea/
 *.swp
+
+## ---------- Local-only process notes ----------
+# Kept on disk for the assistant's own reference across sessions, but not meant for the
+# repo's actual commit history.
+BUILD-LOG.md
