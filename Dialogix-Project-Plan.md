@@ -55,35 +55,35 @@ A self-hosted chat app where:
 - [ ] Decide branching strategy: trunk-based — short-lived feature branches → PR → main
 
 ### Phase 1 — Repo & Local Dev Scaffolding
-- [ ] Monorepo structure: `/frontend`, `/backend`, `/ml`, `/infra` (k8s+helm+terraform), `/.github/workflows`
-- [ ] `.gitignore`, `.editorconfig`, root `README.md`
-- [ ] Set up local tooling: .NET SDK, Node.js, Docker Desktop, Ollama installed locally
+- [x] Monorepo structure: `/frontend`, `/backend`, `/ml`, `/infra` (k8s+helm+terraform), `/.github/workflows`
+- [x] `.gitignore`, `.editorconfig`, root `README.md`
+- [x] Set up local tooling: .NET SDK, Node.js, Docker Desktop installed locally (Ollama still pending — needed for Phase 5)
 
 ### Phase 2 — Backend Core (.NET + MSSQL)
-- [ ] Scaffold ASP.NET Core Web API project
-- [ ] Design schema: `Users`, `Conversations`, `ConversationMembers`, `Messages`
-- [ ] EF Core + migrations against MSSQL (containerized MSSQL for dev)
-- [ ] JWT-based auth (register/login/refresh token)
-- [ ] CRUD endpoints for conversations/messages
-- [ ] xUnit tests for services/controllers
+- [x] Scaffold ASP.NET Core Web API project
+- [x] Design schema: `Users`, `Conversations`, `ConversationMembers`, `Messages`
+- [x] EF Core + migrations against MSSQL (containerized MSSQL for dev)
+- [x] JWT-based auth (register/login — refresh token deferred, not yet implemented)
+- [x] CRUD endpoints for conversations/messages
+- [x] xUnit tests for services/controllers
 
 ### Phase 3 — Real-Time Layer
-- [ ] Add SignalR Hub for messages (join conversation group, send/receive)
-- [ ] Add Redis backplane for SignalR (so it works across multiple replicas later)
-- [ ] Test with 2+ client connections locally
+- [x] Add SignalR Hub for messages (join conversation group, send/receive)
+- [x] Add Redis backplane for SignalR (so it works across multiple replicas later)
+- [x] Test with 2+ client connections locally (verified both single-instance and cross-instance via a reusable smoke-test tool)
 
 ### Phase 4 — Frontend (React)
-- [ ] React + TypeScript app (Vite), routing, auth pages
-- [ ] Chat UI: conversation list, message thread, live updates via SignalR client
-- [ ] State/data: React Query for API calls, Context or Zustand for auth/session state
-- [ ] Basic RTL/Jest tests for key components
+- [x] React + TypeScript app (Vite), routing, auth pages
+- [x] Chat UI: conversation list, message thread, live updates via SignalR client
+- [x] State/data: React Query for API calls, Zustand (persisted) for auth/session state
+- [x] Basic RTL/Vitest tests for key components (ProtectedRoute, LoginPage)
 
 ### Phase 5 — AI/ML Integration
-- [ ] Run Ollama locally, pull a small model (e.g. `llama3.2:3b`)
-- [ ] Backend service: call Ollama's REST API for "summarize this conversation" and "suggest a reply"
-- [ ] Add an "AI assistant" pseudo-user that can be invited to a conversation
+- [x] Run Ollama locally, pull a small model (e.g. `llama3.2:3b`)
+- [x] Backend service: call Ollama's REST API for "summarize this conversation" and "suggest a reply"
+- [x] Add an "AI assistant" pseudo-user that can be invited to a conversation
 - [ ] (Stretch) Basic semantic search: generate embeddings for messages (Ollama supports embedding models too), store as vectors, do cosine-similarity search in-app — skip a separate vector DB initially to keep scope small
-- [ ] Train a small ML.NET binary classifier (toxic/spam vs normal) on a small public dataset; export model; load into API to tag messages at send-time
+- [x] Train a small ML.NET binary classifier (toxic/spam vs normal) on a small public dataset; export model; load into API to tag messages at send-time
 
 ### Phase 6 — Testing Pass
 - [ ] Backend: unit + integration tests (use Testcontainers for MSSQL in CI)

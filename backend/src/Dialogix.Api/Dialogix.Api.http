@@ -1,6 +1,52 @@
 @Dialogix.Api_HostAddress = http://localhost:5123
 
-GET {{Dialogix.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### Register a new user
+POST {{Dialogix.Api_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "learner@dialogix.local",
+  "displayName": "Learner One",
+  "password": "TestPass123!"
+}
+
+### Login — named "login" so its response can be referenced below
+# @name login
+POST {{Dialogix.Api_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "learner@dialogix.local",
+  "password": "TestPass123!"
+}
+
+### List my conversations (reuses the token from the login request above automatically)
+GET {{Dialogix.Api_HostAddress}}/api/conversations
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Create a conversation
+# @name createConversation
+POST {{Dialogix.Api_HostAddress}}/api/conversations
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "title": "Test Conversation",
+  "isDirect": false,
+  "memberUserIds": []
+}
+
+### Send a message (reuses the conversation id created above automatically)
+POST {{Dialogix.Api_HostAddress}}/api/conversations/{{createConversation.response.body.$.id}}/messages
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "content": "Hello from the .http file!"
+}
+
+### Get messages in that conversation
+GET {{Dialogix.Api_HostAddress}}/api/conversations/{{createConversation.response.body.$.id}}/messages
+Authorization: Bearer {{login.response.body.$.accessToken}}
 
 ###
