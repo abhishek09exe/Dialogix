@@ -27,12 +27,14 @@ builder.Services.AddOpenApi();
 // explicitly opts in. AllowCredentials is needed because the SignalR JS client's negotiate
 // request uses credentialed XHR under some transports; that requires naming exact origins
 // via WithOrigins() instead of the simpler AllowAnyOrigin() (the two are mutually exclusive).
+// Both origins are allowed since both setups remain valid: localhost:5173 for `npm run dev`,
+// localhost:8080 for the fully-containerized frontend (nginx) added in Phase 7.
 const string FrontendCorsPolicy = "FrontendDev";
 builder.Services.AddCors(options =>
 {
     options.AddPolicy(FrontendCorsPolicy, policy =>
     {
-        policy.WithOrigins("http://localhost:5173")
+        policy.WithOrigins("http://localhost:5173", "http://localhost:8080")
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();
@@ -120,6 +122,18 @@ builder.Services
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
+
+// Applying migrations automatically at startup means `docker compose up` works immediately
+// against a brand-new, empty database without a separate manual `dotnet ef database update`
+// step — convenient for a single-instance local setup like this one. Note this specific
+// pattern doesn't scale cleanly to multiple replicas in production (every replica would race
+// to apply the same migration simultaneously on startup) — that's a problem for a later
+// phase (Kubernetes); for now, with one container, it's simply convenient and safe.
+using (var migrationScope = app.Services.CreateScope())
+{
+    var migrationDb = migrationScope.ServiceProvider.GetRequiredService<DialogixDbContext>();
+    await migrationDb.Database.MigrateAsync();
+}
 
 // Seed the AI assistant pseudo-user once at startup, if it doesn't already exist. It has a
 // fixed, well-known Id (Domain.Abstractions.AiAssistant.UserId) so every environment ends up

@@ -26,5 +26,78 @@ services:
       timeout: 5s
       retries: 10
 
+  # Ollama has state that matters (the downloaded model, ~2GB) — without the volume below,
+  # every `docker compose down` + `up` would lose it and force a full re-download. Unlike
+  # mssql/redis, there's no automatic first-run setup: after the container starts for the
+  # first time, run `docker exec dialogix-ollama ollama pull llama3.2:3b` once (see
+  # BUILD-LOG.md for the full explanation of why this container needs a manual step at all).
+  ollama:
+    image: ollama/ollama:latest
+    container_name: dialogix-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+
+  # The API container. Notice it has NO User Secrets involved at all — that mechanism only
+  # exists for `dotnet run`/IDE scenarios on your own machine. Here, every piece of config
+  # (including secrets) arrives as real container environment variables instead, which is the
+  # production-realistic pattern this phase is specifically teaching.
+  api:
+    container_name: dialogix-api
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "5123:8080"
+    depends_on:
+      mssql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    environment:
+      # "mssql" and "redis" are not real hostnames anywhere — they only resolve via Docker
+      # Compose's built-in DNS, which maps each service's name to that service's container,
+      # but ONLY for other containers on the same Compose network. This is "container-to-
+      # container" networking, a different world from the "localhost,1433" connection string
+      # used when the API runs directly on Windows (Phase 2) — there, the container's port
+      # was published to the host's own localhost instead.
+      ConnectionStrings__DefaultConnection: "Server=mssql,1433;Database=Dialogix;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;"
+      ConnectionStrings__Redis: "redis:6379"
+      # The double-underscore (__) is ASP.NET Core's convention for representing a nested
+      # configuration key ("Jwt:Key") as a flat environment variable name — Windows/Linux env
+      # vars can't contain colons, so this is the documented workaround, and ASP.NET Core's
+      # configuration system automatically un-flattens it back into "Jwt:Key" at startup.
+      Jwt__Key: "${JWT_KEY:?Set JWT_KEY in a .env file}"
+      Jwt__Issuer: "Dialogix.Api"
+      Jwt__Audience: "Dialogix.Client"
+      Jwt__AccessTokenMinutes: "60"
+      Ollama__BaseUrl: "http://ollama:11434"
+      # Deliberately a SMALLER model here than appsettings.json's native-run default
+      # (llama3.2:3b, used by Phase 5's `dotnet run` scenario). Docker Desktop's memory limit
+      # in this environment is ~1.9GB total across every container combined — llama3.2:3b's
+      # ~1.9GB of weights alone got OOM-killed by the kernel when competing with MSSQL/Redis/
+      # the API for that same budget (see BUILD-LOG.md for the full investigation). This is a
+      # genuine, common real-world constraint: environment variables let the exact same
+      # codebase run a lighter configuration here without touching a single line of C#.
+      Ollama__Model: "qwen2.5:0.5b"
+
+  # A static file server (nginx) with no secrets and no backend logic at all — it just needs
+  # to know, at BUILD time, what URL the BROWSER should call for the API (see Dockerfile).
+  frontend:
+    container_name: dialogix-frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: http://localhost:5123
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
 volumes:
   mssql-data:
+  ollama-data:

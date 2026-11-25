@@ -1,0 +1,130 @@
+name: CI
+
+# Two different trigger events, intentionally handled differently further down in this file:
+# - pull_request: fast feedback for anyone proposing a change — build + test everything, but
+#   never publish anything (a PR branch isn't trusted/deployable yet).
+# - push to main: everything a PR does, PLUS building and publishing Docker images, since
+#   code on `main` is (by convention) the one branch considered deployable.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  # ---------------------------------------------------------------------------------------
+  # Backend: builds the whole solution and runs BOTH test projects from Phase 6 — including
+  # the Testcontainers-based integration tests. This works with zero extra setup because
+  # GitHub's own "ubuntu-latest" runners are full Linux VMs with Docker already installed and
+  # running — Testcontainers just talks to that Docker daemon exactly like it does on your
+  # own machine. This is precisely why Phase 6 built those tests around Testcontainers in the
+  # first place: the same tests that validate real SQL Server behavior locally also validate
+  # it here, with no CI-specific rewrite needed.
+  # ---------------------------------------------------------------------------------------
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore backend/Dialogix.slnx
+
+      - name: Build (Release)
+        run: dotnet build backend/Dialogix.slnx --no-restore -c Release
+
+      - name: Unit tests (fast, in-memory — no Docker needed)
+        run: dotnet test backend/tests/Dialogix.Api.Tests/Dialogix.Api.Tests.csproj --no-build -c Release
+
+      - name: Integration tests (Testcontainers — real SQL Server in a container)
+        run: dotnet test backend/tests/Dialogix.Api.IntegrationTests/Dialogix.Api.IntegrationTests.csproj --no-build -c Release
+
+  # ---------------------------------------------------------------------------------------
+  # Frontend: the same four commands you'd run locally, just on a GitHub-hosted runner.
+  # ---------------------------------------------------------------------------------------
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies (exact, reproducible — uses package-lock.json)
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npm run test
+
+  # ---------------------------------------------------------------------------------------
+  # Publishes Docker images to GHCR (GitHub Container Registry) — but ONLY after both jobs
+  # above succeed (`needs:`), and ONLY on an actual push to main, never on a PR from an
+  # untrusted branch. `needs` is what turns "jobs run in parallel by default" into an actual
+  # dependency graph — this job won't even start until backend+frontend both pass.
+  # ---------------------------------------------------------------------------------------
+  docker-publish:
+    needs: [backend, frontend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Explicitly requesting write access to GitHub Packages for THIS job's GITHUB_TOKEN —
+      # an automatically-generated, short-lived token scoped to this one workflow run. No
+      # separate secret/password needs to be created or stored anywhere for this to work.
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/dialogix-api:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/dialogix-api:latest
+          # type=gha reuses the SAME layer-caching idea from Phase 7's Dockerfiles, but now
+          # the cache itself is stored by GitHub Actions between workflow runs — so an
+          # unchanged restore layer doesn't get rebuilt from scratch on every single push.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push Frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: true
+          build-args: |
+            VITE_API_BASE_URL=http://localhost:5123
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/dialogix-frontend:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/dialogix-frontend:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

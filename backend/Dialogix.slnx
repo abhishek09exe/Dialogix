@@ -5,6 +5,7 @@
     <Project Path="src/Dialogix.Infrastructure/Dialogix.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Dialogix.Api.IntegrationTests/Dialogix.Api.IntegrationTests.csproj" />
     <Project Path="tests/Dialogix.Api.Tests/Dialogix.Api.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">

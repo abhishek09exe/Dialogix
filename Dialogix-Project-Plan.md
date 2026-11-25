@@ -86,20 +86,20 @@ A self-hosted chat app where:
 - [x] Train a small ML.NET binary classifier (toxic/spam vs normal) on a small public dataset; export model; load into API to tag messages at send-time
 
 ### Phase 6 — Testing Pass
-- [ ] Backend: unit + integration tests (use Testcontainers for MSSQL in CI)
-- [ ] Frontend: component tests for chat flow
-- [ ] Manual end-to-end smoke test script (documented steps)
+- [x] Backend: unit + integration tests (use Testcontainers for MSSQL in CI)
+- [x] Frontend: component tests for chat flow
+- [x] Manual end-to-end smoke test script (documented steps)
 
 ### Phase 7 — Containerization
-- [ ] Dockerfile for backend (multi-stage build)
-- [ ] Dockerfile for frontend (build React, serve via nginx)
-- [ ] `docker-compose.yml` for local dev: api, frontend, mssql, redis, ollama
-- [ ] Verify full stack runs via `docker compose up`
+- [x] Dockerfile for backend (multi-stage build)
+- [x] Dockerfile for frontend (build React, serve via nginx)
+- [x] `docker-compose.yml` for local dev: api, frontend, mssql, redis, ollama
+- [x] Verify full stack runs via `docker compose up`
 
 ### Phase 8 — CI (GitHub Actions)
-- [ ] Workflow: on PR → restore/build/test backend & frontend, lint
-- [ ] Workflow: on merge to main → build Docker images, tag with commit SHA, push to GHCR
-- [ ] (Optional) workflow step to bump image tag in the `/infra` manifests path (sets up GitOps trigger)
+- [x] Workflow: on PR → restore/build/test backend & frontend, lint
+- [x] Workflow: on merge to main → build Docker images, tag with commit SHA, push to GHCR
+- [ ] (Optional) workflow step to bump image tag in the `/infra` manifests path (sets up GitOps trigger) — deferred to Phase 12, once a Helm chart actually exists to bump
 
 ### Phase 9 — Kubernetes Manifests + Helm
 - [ ] Write raw K8s manifests first (Deployment, Service, ConfigMap, Secret, Ingress) to understand them
