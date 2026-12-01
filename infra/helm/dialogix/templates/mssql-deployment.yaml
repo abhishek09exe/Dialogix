@@ -1,0 +1,84 @@
+{{- if .Values.mssql.enabled }}
+{{- if .Values.mssql.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mssql-data
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "dialogix.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: {{ .Values.mssql.persistence.storageClassName | quote }}
+  resources:
+    requests:
+      storage: {{ .Values.mssql.persistence.size }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mssql
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "dialogix.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount.mssql }}
+  selector:
+    matchLabels:
+      app: mssql
+  template:
+    metadata:
+      labels:
+        app: mssql
+    spec:
+      containers:
+        - name: mssql
+          image: "mcr.microsoft.com/mssql/server:2022-latest"
+          ports:
+            - containerPort: 1433
+          env:
+            - name: ACCEPT_EULA
+              value: "Y"
+            - name: MSSQL_SA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dialogix-secrets
+                  key: MSSQL_SA_PASSWORD
+            - name: MSSQL_MEMORY_LIMIT_MB
+              value: {{ .Values.config.mssqlMemoryLimitMb | quote }}
+          resources:
+            {{- toYaml .Values.resources.mssql | nindent 12 }}
+          {{- if .Values.mssql.persistence.enabled }}
+          volumeMounts:
+            - name: mssql-data
+              mountPath: /var/opt/mssql
+          {{- end }}
+          readinessProbe:
+            exec:
+              command:
+                - /bin/bash
+                - -c
+                - '/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -Q "SELECT 1"'
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 10
+          livenessProbe:
+            exec:
+              command:
+                - /bin/bash
+                - -c
+                - '/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -Q "SELECT 1"'
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+      {{- if .Values.mssql.persistence.enabled }}
+      volumes:
+        - name: mssql-data
+          persistentVolumeClaim:
+            claimName: mssql-data
+      {{- end }}
+{{- end }}

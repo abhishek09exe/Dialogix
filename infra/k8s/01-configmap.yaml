@@ -1,0 +1,27 @@
+# A ConfigMap holds plain configuration — not secret, just arbitrary key/value data. Exactly
+# like the "environment:" block in docker-compose.yml did, except now it's its own cluster
+# object instead of being written inline in each container's definition. A Deployment then
+# points at this ConfigMap and says "turn every key in here into an environment variable" —
+# see the `envFrom` entry in 06-api-deployment.yaml.
+#
+# Why split ConfigMap vs Secret at all instead of one object? Kubernetes Secrets get slightly
+# different treatment under the hood (base64-encoded at rest, and some clusters support
+# encrypting them specifically) — separating "safe to read over anyone's shoulder" config
+# from "must stay private" config makes that distinction explicit and auditable.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dialogix-config
+  namespace: dialogix
+data:
+  # Service-name DNS, exactly like Compose: Kubernetes runs its own internal DNS server
+  # (CoreDNS) that resolves a Service's name to that Service's cluster-internal IP, but only
+  # for other pods inside the same cluster — never for your browser.
+  ConnectionStrings__Redis: "redis:6379"
+  Jwt__Issuer: "Dialogix.Api"
+  Jwt__Audience: "Dialogix.Client"
+  Jwt__AccessTokenMinutes: "60"
+  Ollama__BaseUrl: "http://ollama:11434"
+  # Same memory-constrained reasoning as docker-compose.yml's Phase 7 override: a tiny model
+  # that can actually fit in this sandbox's Docker memory budget alongside everything else.
+  Ollama__Model: "qwen2.5:0.5b"

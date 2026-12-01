@@ -1,0 +1,52 @@
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dialogix
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "dialogix.labels" . | nindent 4 }}
+  annotations:
+    nginx.ingress.kubernetes.io/use-regex: "false"
+    # WHY THIS IS NEEDED (see BUILD-LOG.md Phase 10): SignalR's handshake is actually TWO
+    # separate HTTP requests — a `POST /negotiate` (which allocates a connectionId, held only
+    # in THAT pod's own memory) followed by a second request that upgrades to the real
+    # WebSocket using that connectionId. Without session affinity, ingress-nginx can load-
+    # balance those two requests to two DIFFERENT api Pods — the second Pod has never heard
+    # of a connectionId it didn't create, and returns 404. The Redis backplane (see Program.cs)
+    # solves a completely different problem — fanning a message OUT to clients already
+    # connected to other pods — it does nothing for this handshake-affinity problem, which can
+    # only be fixed at the load-balancer layer. Cookie-based affinity below makes ingress-nginx
+    # remember, per client, which Pod it was routed to, and keep sending that same client back
+    # to the same Pod — so a single client's negotiate + WebSocket-upgrade requests both land
+    # on the same backend, while two DIFFERENT clients can still land on two different Pods.
+    nginx.ingress.kubernetes.io/affinity: "cookie"
+    nginx.ingress.kubernetes.io/session-cookie-name: "dialogix-affinity"
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    - host: {{ .Values.ingress.host }}
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 8080
+          - path: /hubs
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 8080
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80
+{{- end }}

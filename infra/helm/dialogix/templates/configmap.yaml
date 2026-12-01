@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dialogix-config
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "dialogix.labels" . | nindent 4 }}
+data:
+  ConnectionStrings__Redis: {{ .Values.config.redisConnection | quote }}
+  Jwt__Issuer: {{ .Values.config.jwtIssuer | quote }}
+  Jwt__Audience: {{ .Values.config.jwtAudience | quote }}
+  Jwt__AccessTokenMinutes: {{ .Values.config.jwtAccessTokenMinutes | quote }}
+  Ollama__BaseUrl: {{ .Values.config.ollamaBaseUrl | quote }}
+  Ollama__Model: {{ .Values.config.ollamaModel | quote }}

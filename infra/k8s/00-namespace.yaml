@@ -1,0 +1,9 @@
+# A Namespace is just a named partition inside one cluster — a way to group related objects
+# (Deployments, Services, Secrets, etc.) and refer to them together, the same way a folder
+# groups related files. Every object below belongs to this "dialogix" namespace instead of
+# the cluster's "default" one, so `kubectl get pods -n dialogix` only shows our app, even if
+# other unrelated things are also running on the same cluster.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dialogix

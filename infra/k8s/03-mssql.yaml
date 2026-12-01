@@ -1,0 +1,123 @@
+# PersistentVolumeClaim (PVC): a request for durable storage that survives a Pod being
+# deleted/recreated — exactly like the "mssql-data:" named volume in docker-compose.yml, just
+# expressed as its own Kubernetes object instead of a line under a service. Kubernetes doesn't
+# create the actual storage itself; it asks whatever StorageClass is configured (here, kind's
+# built-in "standard" class, backed by a local-path-provisioner) to carve out a chunk of disk
+# and hand it to this PVC. A Deployment then mounts the PVC like any other volume.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mssql-data
+  namespace: dialogix
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+# A Deployment doesn't run Pods directly — it manages a ReplicaSet, which is what actually
+# keeps `replicas` copies of the Pod template running, restarting any that crash. For mssql
+# specifically we deliberately keep replicas at 1: SQL Server isn't designed to have two
+# independent instances writing to the same data files, so "scaling the database" is a much
+# bigger topic (replication/clustering) that's out of scope for this learning project.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mssql
+  namespace: dialogix
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mssql
+  template:
+    metadata:
+      labels:
+        app: mssql
+    spec:
+      containers:
+        - name: mssql
+          image: mcr.microsoft.com/mssql/server:2022-latest
+          ports:
+            - containerPort: 1433
+          env:
+            - name: ACCEPT_EULA
+              value: "Y"
+            - name: MSSQL_SA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dialogix-secrets
+                  key: MSSQL_SA_PASSWORD
+            # SQL Server officially wants 2GB+ of RAM — this environment's entire Docker VM
+            # budget is smaller than that. This explicit cap is a sandbox-only workaround (NOT
+            # something you'd do for a real workload) so SQL Server self-limits its internal
+            # buffer pool instead of growing until the kernel OOM-kills the whole container,
+            # which is a much more confusing failure to debug (see BUILD-LOG.md Phase 7's
+            # Ollama OOM incident for what that looks like in practice).
+            - name: MSSQL_MEMORY_LIMIT_MB
+              value: "400"
+          # "requests" is what the scheduler reserves/guarantees for this container when
+          # deciding which node to place it on; "limits" is the hard ceiling the container is
+          # not allowed to cross (exceeding the memory limit gets it OOM-killed by Kubernetes
+          # itself, not the Linux kernel directly — same end result, clearer cause in `kubectl
+          # describe pod`). Without these, a single container could silently starve every
+          # other pod on a memory-constrained node like this one.
+          resources:
+            requests:
+              memory: "700Mi"
+              cpu: "100m"
+            limits:
+              memory: "1200Mi"
+              cpu: "500m"
+          volumeMounts:
+            - name: mssql-data
+              mountPath: /var/opt/mssql
+          # Reuses the exact same sqlcmd check as docker-compose.yml's healthcheck. A
+          # readinessProbe controls whether THIS pod receives traffic from its Service (it can
+          # still be alive and accumulate restarts’ worth of start-up time without being
+          # killed); a livenessProbe controls whether Kubernetes gives up and restarts the
+          # container entirely. SQL Server's startup is slow, so initialDelaySeconds gives it
+          # a head start before Kubernetes starts judging it.
+          readinessProbe:
+            exec:
+              command:
+                - /bin/bash
+                - -c
+                - '/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -Q "SELECT 1"'
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 10
+          livenessProbe:
+            exec:
+              command:
+                - /bin/bash
+                - -c
+                - '/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -Q "SELECT 1"'
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+      volumes:
+        - name: mssql-data
+          persistentVolumeClaim:
+            claimName: mssql-data
+---
+# A Service gives a stable network identity (a DNS name + cluster-internal IP) to a moving
+# target — Pods are disposable and get a new random IP every time they're recreated, but
+# "mssql" as a name always resolves to whichever Pod currently matches `selector`. type:
+# ClusterIP (the default) means "reachable only from inside the cluster" — exactly the
+# container-to-container-only networking model from docker-compose, just implemented by
+# Kubernetes' own virtual networking instead of Docker's.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mssql
+  namespace: dialogix
+spec:
+  selector:
+    app: mssql
+  ports:
+    - port: 1433
+      targetPort: 1433

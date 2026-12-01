@@ -1,0 +1,36 @@
+# THIS FILE IS A SANDBOX-ONLY WORKAROUND — NOT a normal part of the Dialogix K8s manifest
+# set, and not something you'd use on a real machine or a real cloud cluster. It exists
+# purely because of a hard constraint specific to THIS environment: Docker Desktop's VM here
+# is capped at ~1.9GB total, and kind's own Kubernetes control plane alone permanently uses
+# over half of that — leaving too little room for SQL Server to run *inside* the cluster
+# (see BUILD-LOG.md Phase 9 for the full investigation: SQL Server self-terminated with exit
+# code 235 and a memory-clerk diagnostic dump, even after raising its container memory limit).
+#
+# The REAL, correct manifest for mssql-in-cluster is 03-mssql.yaml (Deployment + PVC + a
+# normal ClusterIP Service) — that's what you'd actually apply on a normal laptop or a real
+# cluster with a few GB of spare memory, and it's kept exactly as such for learning purposes.
+#
+# For THIS sandbox's live verification only, mssql instead runs as a single plain
+# `docker run` container sitting OUTSIDE the kind cluster entirely (on the same Docker
+# Desktop VM, just not managed by Kubernetes). This file replaces the normal ClusterIP
+# "mssql" Service with an ExternalName Service instead — which doesn't route to any Pod at
+# all, it just tells Kubernetes' internal DNS "whenever anything in this namespace asks for
+# the hostname `mssql`, hand back this OTHER hostname instead". `host.docker.internal` is a
+# special DNS name Docker Desktop provides specifically to let anything inside its VM reach
+# back out to a container published on the Windows host's own ports — which is exactly how
+# the standalone mssql container above is reachable (`-p 1433:1433`).
+#
+# This incidentally mirrors a very real, common production pattern: plenty of real companies
+# run their Kubernetes workloads against an externally-managed database (AWS RDS, Azure SQL,
+# etc.) rather than running the database inside the cluster at all — ExternalName Services
+# (or a manually-maintained Endpoints object) are the standard way to make that external
+# dependency addressable by the same in-cluster DNS name your app's configuration expects,
+# without changing a single line of application configuration.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mssql
+  namespace: dialogix
+spec:
+  type: ExternalName
+  externalName: host.docker.internal

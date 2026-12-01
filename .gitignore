@@ -36,9 +36,11 @@ ml/**/__pycache__/
 infra/terraform/.terraform/
 infra/terraform/*.tfstate
 infra/terraform/*.tfstate.*
-infra/terraform/.terraform.lock.hcl
 infra/terraform/*.tfvars
 !infra/terraform/*.tfvars.example
+# .terraform.lock.hcl is DELIBERATELY NOT ignored — unlike the state file, it only records
+# exact provider versions (hashicorp/kubernetes, hashicorp/helm) and should be committed, the
+# same way package-lock.json/*.csproj version pins are, so `terraform init` is reproducible.
 
 ## ---------- Helm ----------
 infra/helm/**/charts/
@@ -47,6 +49,11 @@ infra/helm/**/*.tgz
 ## ---------- Kubernetes ----------
 infra/k8s/**/secrets.yaml
 kubeconfig*
+
+## ---------- Helm (secret value overrides only — never the chart itself) ----------
+# Mirrors the same pattern as `.env`: real secret values for `helm install -f ...` are only
+# ever supplied via an untracked file like this or `--set`, never committed.
+infra/helm/**/values-secrets*.yaml
 
 ## ---------- Docker ----------
 *.env

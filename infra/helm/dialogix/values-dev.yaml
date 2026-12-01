@@ -1,0 +1,38 @@
+# Overrides applied ONLY for this project's local kind-cluster sandbox (see BUILD-LOG.md
+# Phase 9 for why each of these exists). On a normal machine or a real cloud cluster, you
+# would install the chart with JUST values.yaml's defaults — none of this file's overrides
+# would be needed, and the full stack (including mssql and Ollama running inside the
+# cluster) would work as originally designed.
+
+image:
+  api:
+    # kind load docker-image copies a locally-built image straight into the kind node's
+    # container runtime — there's no registry pull involved at all, so pullPolicy must be
+    # Never (asking Kubernetes to pull from anywhere would fail; the image simply "already
+    # exists" on the node from Kubernetes' point of view).
+    pullPolicy: Never
+  frontend:
+    pullPolicy: Never
+
+# This sandbox's Docker Desktop VM is hard-capped at ~1.9GB total, and kind's own control
+# plane alone permanently consumes more than half of that — there isn't room left for Ollama
+# (the LLM runtime) to also run inside the cluster. Disabling it here means the AI
+# summarize/suggest-reply features will fail gracefully (a clear error in the UI) when
+# live-tested in THIS environment specifically; toxicity classification is unaffected, since
+# it's bundled directly into the api image via ML.NET and never calls Ollama over the network.
+ollama:
+  enabled: false
+
+# SQL Server likewise can't fit in-cluster here (it self-terminated with exit code 235 even
+# after raising its memory limit — see BUILD-LOG.md). Instead, mssql runs as a single plain
+# `docker run` container OUTSIDE the kind cluster (same Docker Desktop VM, just unmanaged by
+# Kubernetes), and sandboxOverride.mssqlExternal below makes the in-cluster DNS name "mssql"
+# resolve to it via Docker Desktop's host.docker.internal — a close stand-in for how a real
+# cluster would reach an externally-managed database like AWS RDS or Azure SQL.
+mssql:
+  enabled: false
+
+sandboxOverride:
+  mssqlExternal:
+    enabled: true
+    externalName: "host.docker.internal"

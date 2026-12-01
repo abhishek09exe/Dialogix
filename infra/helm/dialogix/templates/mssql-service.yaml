@@ -1,0 +1,30 @@
+{{- if .Values.sandboxOverride.mssqlExternal.enabled }}
+# See values-dev.yaml / BUILD-LOG.md Phase 9: this environment-specific override makes the
+# in-cluster DNS name "mssql" resolve to a plain `docker run` container living OUTSIDE the
+# cluster instead of a real in-cluster Pod — because SQL Server can't fit in this sandbox's
+# tiny kind-cluster memory budget alongside everything else.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mssql
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "dialogix.labels" . | nindent 4 }}
+spec:
+  type: ExternalName
+  externalName: {{ .Values.sandboxOverride.mssqlExternal.externalName }}
+{{- else }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: mssql
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "dialogix.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: mssql
+  ports:
+    - port: 1433
+      targetPort: 1433
+{{- end }}

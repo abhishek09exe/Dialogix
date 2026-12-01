@@ -1,0 +1,13 @@
+# A Helm "Chart" is just a packaged, parameterized bundle of the exact same kind of raw
+# manifests written under infra/k8s/ — Helm doesn't introduce any new Kubernetes concepts,
+# it only adds a templating layer (Go templates, like `{{ .Values.image.tag }}` below) plus
+# some bundling/versioning conventions on top of plain YAML. Everything under
+# infra/helm/dialogix/templates/ renders down to the same kind of Deployment/Service/
+# ConfigMap/Secret objects you already saw hand-written in infra/k8s/ — the difference is
+# those values are now swappable per-environment via values.yaml instead of hardcoded.
+apiVersion: v2
+name: dialogix
+description: Helm chart for Dialogix — a learning-focused real-time chat app (React + .NET + MSSQL + Redis + Ollama)
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

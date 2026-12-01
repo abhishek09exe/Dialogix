@@ -1,0 +1,121 @@
+# Default values for the Dialogix chart. Every one of these can be overridden per-environment
+# — see values-dev.yaml for this project's actual local/sandbox overrides, applied with:
+#   helm install dialogix . -f values.yaml -f values-dev.yaml --namespace dialogix --create-namespace
+# (Helm merges multiple -f files left-to-right, so later files win — values-dev.yaml only
+# needs to list the keys that actually differ from these defaults, not repeat everything.)
+
+namespace: dialogix
+
+image:
+  api:
+    repository: dialogix-api
+    tag: latest
+    # IfNotPresent/Always are what a REAL cluster would use, pulling from a registry (e.g.
+    # ghcr.io/abhishek09exe/dialogix-api, published by Phase 8's CI). "Never" is overridden in
+    # values-dev.yaml specifically because this learning sandbox loads locally-built images
+    # straight into kind via `kind load docker-image`, bypassing any registry entirely.
+    pullPolicy: IfNotPresent
+  frontend:
+    repository: dialogix-frontend
+    tag: latest
+    pullPolicy: IfNotPresent
+
+replicaCount:
+  api: 1
+  frontend: 1
+  mssql: 1
+  redis: 1
+  ollama: 1
+
+resources:
+  mssql:
+    requests:
+      memory: "1Gi"
+      cpu: "250m"
+    limits:
+      memory: "2Gi"
+      cpu: "1000m"
+  redis:
+    requests:
+      memory: "32Mi"
+      cpu: "50m"
+    limits:
+      memory: "100Mi"
+      cpu: "200m"
+  ollama:
+    requests:
+      memory: "512Mi"
+      cpu: "250m"
+    limits:
+      memory: "1200Mi"
+      cpu: "1000m"
+  api:
+    requests:
+      memory: "200Mi"
+      cpu: "100m"
+    limits:
+      memory: "400Mi"
+      cpu: "500m"
+  frontend:
+    requests:
+      memory: "20Mi"
+      cpu: "50m"
+    limits:
+      memory: "80Mi"
+      cpu: "200m"
+
+config:
+  jwtIssuer: "Dialogix.Api"
+  jwtAudience: "Dialogix.Client"
+  jwtAccessTokenMinutes: "60"
+  ollamaBaseUrl: "http://ollama:11434"
+  ollamaModel: "qwen2.5:0.5b"
+  redisConnection: "redis:6379"
+  mssqlMemoryLimitMb: "1024"
+
+mssql:
+  # Mirrors ollama.enabled below: a real/normal-memory machine leaves this true, so the
+  # mssql-deployment.yaml Deployment+PVC render normally and SQL Server runs inside the
+  # cluster like any other workload. values-dev.yaml flips this false for this sandbox only,
+  # pairing it with sandboxOverride.mssqlExternal.enabled below.
+  enabled: true
+  persistence:
+    enabled: true
+    size: 1Gi
+    storageClassName: "standard"
+
+ollama:
+  # A real/normal-memory machine would leave this true (the Deployment, Service and PVC in
+  # ollama-deployment.yaml all still render normally). This project's sandboxed CI/learning
+  # environment specifically cannot fit Ollama's memory footprint alongside everything else
+  # (see BUILD-LOG.md Phase 9) — values-dev.yaml flips this to false for that one environment
+  # only; the chart itself stays fully correct and complete either way.
+  enabled: true
+  persistence:
+    enabled: true
+    size: 2Gi
+    storageClassName: "standard"
+
+# Set type: ExternalName + externalName: host.docker.internal (and leave mssql.enabled above
+# as either true or false) to reproduce this phase's sandbox workaround: mssql running as a
+# plain `docker run` container OUTSIDE the cluster, with this Service just aliasing the
+# in-cluster DNS name "mssql" to it. On a real machine, leave sandboxOverride.enabled false
+# and let the normal in-cluster mssql Deployment (always rendered by mssql-service.yaml) serve
+# traffic instead.
+sandboxOverride:
+  mssqlExternal:
+    enabled: false
+    externalName: "host.docker.internal"
+
+ingress:
+  enabled: false
+  className: "nginx"
+  host: "dialogix.local"
+
+# Real values are NEVER meant to live in a committed values file — see secret.example.yaml's
+# equivalent warning. Leave these as empty placeholders here; supply real ones only via
+# `helm install --set secrets.jwtKey=... --set secrets.mssqlSaPassword=...` on the command
+# line, or an untracked, gitignored values-secrets.yaml passed as an extra -f file.
+secrets:
+  jwtKey: ""
+  mssqlSaPassword: ""

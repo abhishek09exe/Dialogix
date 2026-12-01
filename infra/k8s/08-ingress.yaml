@@ -1,0 +1,60 @@
+# An Ingress is a set of HTTP routing rules — "requests for this hostname/path should go to
+# that Service" — sitting in front of the cluster, the same role nginx.conf played for the
+# frontend container alone back in Phase 7, except now operating at the whole-cluster level
+# across MULTIPLE Services (frontend AND api) instead of just one container's files.
+#
+# An Ingress object by itself does nothing — Kubernetes doesn't ship a default implementation.
+# It needs an "Ingress Controller" actually running in the cluster (commonly ingress-nginx) to
+# read these rules and actually proxy traffic. Installing that controller, plus a local DNS/
+# hosts-file entry so "dialogix.local" resolves anywhere, is explicitly Phase 10's job — this
+# file is written now (per this phase's checklist: "write raw manifests to understand them")
+# but deliberately NOT applied yet. This phase's live verification instead uses
+# `kubectl port-forward`, which talks directly to a Service and bypasses Ingress entirely.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dialogix
+  namespace: dialogix
+  annotations:
+    # Without this, ingress-nginx defaults to rewriting paths in ways that would break the
+    # api's own routes (e.g. "/api/auth/login" arriving at the api container as "/login").
+    # Not strictly needed with the plain prefix rules below, but documented here since it's
+    # one of the single most common ingress-nginx gotchas once path rewriting is introduced.
+    nginx.ingress.kubernetes.io/use-regex: "false"
+    # Required once the api Deployment has 2+ replicas — see BUILD-LOG.md Phase 10's
+    # "sticky sessions" incident. SignalR's negotiate request and its follow-up WebSocket
+    # upgrade are two SEPARATE HTTP requests; without this, they can land on two different
+    # api Pods, and the second Pod returns 404 for a connectionId it never allocated. This
+    # makes ingress-nginx keep each individual client pinned to the same backend Pod.
+    nginx.ingress.kubernetes.io/affinity: "cookie"
+    nginx.ingress.kubernetes.io/session-cookie-name: "dialogix-affinity"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: dialogix.local
+      http:
+        paths:
+          # More specific paths must be listed before the catch-all "/" — ingress-nginx
+          # matches top-to-bottom, so if "/" came first it would swallow every request,
+          # including ones meant for the api, before "/api" ever got a chance to match.
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 8080
+          - path: /hubs
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 8080
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80
