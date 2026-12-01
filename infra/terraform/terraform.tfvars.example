@@ -1,0 +1,7 @@
+# TEMPLATE ONLY — committed so the required variable shape is documented, same philosophy as
+# `.env.example` (Phase 7) and `02-secret.example.yaml` (Phase 9). Copy this to a real
+# `terraform.tfvars` (gitignored — see infra/terraform/*.tfvars in .gitignore) with real
+# values before running `terraform apply`. Terraform automatically loads a file literally
+# named `terraform.tfvars` with no extra flag needed.
+jwt_key            = "REPLACE_ME"
+mssql_sa_password  = "REPLACE_ME"

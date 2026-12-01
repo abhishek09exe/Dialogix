@@ -102,21 +102,21 @@ A self-hosted chat app where:
 - [ ] (Optional) workflow step to bump image tag in the `/infra` manifests path (sets up GitOps trigger) — deferred to Phase 12, once a Helm chart actually exists to bump
 
 ### Phase 9 — Kubernetes Manifests + Helm
-- [ ] Write raw K8s manifests first (Deployment, Service, ConfigMap, Secret, Ingress) to understand them
-- [ ] Convert into a Helm chart with `values.yaml` for image tags/replicas/env config
-- [ ] Separate values files for `dev` (local)
+- [x] Write raw K8s manifests first (Deployment, Service, ConfigMap, Secret, Ingress) to understand them
+- [x] Convert into a Helm chart with `values.yaml` for image tags/replicas/env config
+- [x] Separate values files for `dev` (local)
 
 ### Phase 10 — Local Cluster Setup
-- [ ] Install `kind` or enable Docker Desktop Kubernetes
-- [ ] Install an ingress controller (nginx-ingress) and local DNS/hosts entry
-- [ ] `helm install` your chart manually first — verify everything comes up (pods, services, ingress reachable)
-- [ ] Scale backend replicas to 2+ and confirm Redis-backed SignalR still delivers messages to all clients
+- [x] Install `kind` or enable Docker Desktop Kubernetes
+- [x] Install an ingress controller (nginx-ingress) and local DNS/hosts entry
+- [x] `helm install` your chart manually first — verify everything comes up (pods, services, ingress reachable)
+- [x] Scale backend replicas to 2+ and confirm Redis-backed SignalR still delivers messages to all clients
 
 ### Phase 11 — Terraform (IaC)
-- [ ] Use Terraform's `kubernetes` and `helm` providers
-- [ ] Define: namespace creation, Helm release of your chart, secrets (via Terraform variables, not committed)
-- [ ] `terraform plan` / `apply` replaces your manual `helm install` from Phase 10
-- [ ] Store Terraform state locally (or a simple backend) — fine for a solo learning project
+- [x] Use Terraform's `kubernetes` and `helm` providers
+- [x] Define: namespace creation, Helm release of your chart, secrets (via Terraform variables, not committed)
+- [x] `terraform plan` / `apply` replaces your manual `helm install` from Phase 10
+- [x] Store Terraform state locally (or a simple backend) — fine for a solo learning project
 
 ### Phase 12 — GitOps with ArgoCD
 - [ ] Install ArgoCD into the local cluster
