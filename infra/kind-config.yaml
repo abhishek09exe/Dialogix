@@ -1,0 +1,43 @@
+# A `kind` cluster config file — passed to `kind create cluster --config kind-config.yaml`
+# instead of plain `kind create cluster`. By default, `kind` only exposes the Kubernetes API
+# server itself to the host machine (see BUILD-LOG.md Phase 10) — nothing else is reachable
+# from outside the Docker container acting as the "node". This config adds two things needed
+# specifically to make an Ingress Controller reachable at a normal URL (no port number):
+#
+# 1. `extraPortMappings` — publishes the NODE container's ports 80/443 to the SAME ports on
+#    the host machine (this is exactly the `-p 80:80` idea from `docker run`, just expressed
+#    in kind's own config format). The ingress-nginx Controller Pod will be configured (by its
+#    own install manifest, not this file) to use `hostPort: 80/443` — meaning it binds
+#    directly to the NODE container's network namespace — so these two port mappings are what
+#    actually gets a request from your browser all the way through to that Pod.
+# 2. `node-labels: "ingress-ready=true"` — the official ingress-nginx install manifest FOR
+#    KIND specifically (see Phase 10's install command) only schedules its controller Pod onto
+#    nodes carrying this exact label — a safety mechanism so it doesn't accidentally try to
+#    bind host ports 80/443 on a node that wasn't deliberately set up for it.
+#
+# This is a one-time, cluster-CREATION-time setting — it can't be added to an already-running
+# cluster, which is why recreating the cluster (not just reapplying manifests) was necessary.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    kubeadmConfigPatches:
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "ingress-ready=true"
+    # hostPort 80/443 would be the "textbook" choice (giving a URL with no port number at
+    # all) — but on THIS machine, Windows itself has port 80 permanently reserved (confirmed
+    # via `netsh int ipv4 show excludedportrange protocol=tcp`, plus something is already
+    # LISTENING on it) — yet another environment-specific constraint, in the same spirit as
+    # Docker's hard-capped memory from Phase 9. 8080/8443 are used instead — the Ingress
+    # Controller and routing rules themselves are 100% real either way; only the URL you type
+    # has an extra `:8080` on a normal/real machine where port 80 is actually free.
+    extraPortMappings:
+      - containerPort: 80
+        hostPort: 8080
+        protocol: TCP
+      - containerPort: 443
+        hostPort: 8443
+        protocol: TCP
