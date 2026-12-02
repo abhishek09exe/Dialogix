@@ -5,11 +5,10 @@
 # needs to list the keys that actually differ from these defaults, not repeat everything.)
 
 namespace: dialogix
-
 image:
   api:
     repository: dialogix-api
-    tag: latest
+    tag: 1c5c7830617bbfeeea130af624120ccf1f1d62e4
     # IfNotPresent/Always are what a REAL cluster would use, pulling from a registry (e.g.
     # ghcr.io/abhishek09exe/dialogix-api, published by Phase 8's CI). "Never" is overridden in
     # values-dev.yaml specifically because this learning sandbox loads locally-built images
@@ -17,16 +16,14 @@ image:
     pullPolicy: IfNotPresent
   frontend:
     repository: dialogix-frontend
-    tag: latest
+    tag: 1c5c7830617bbfeeea130af624120ccf1f1d62e4
     pullPolicy: IfNotPresent
-
 replicaCount:
   api: 1
   frontend: 2
   mssql: 1
   redis: 1
   ollama: 1
-
 resources:
   mssql:
     requests:
@@ -63,7 +60,6 @@ resources:
     limits:
       memory: "80Mi"
       cpu: "200m"
-
 config:
   jwtIssuer: "Dialogix.Api"
   jwtAudience: "Dialogix.Client"
@@ -72,7 +68,6 @@ config:
   ollamaModel: "qwen2.5:0.5b"
   redisConnection: "redis:6379"
   mssqlMemoryLimitMb: "1024"
-
 mssql:
   # Mirrors ollama.enabled below: a real/normal-memory machine leaves this true, so the
   # mssql-deployment.yaml Deployment+PVC render normally and SQL Server runs inside the
@@ -83,7 +78,6 @@ mssql:
     enabled: true
     size: 1Gi
     storageClassName: "standard"
-
 ollama:
   # A real/normal-memory machine would leave this true (the Deployment, Service and PVC in
   # ollama-deployment.yaml all still render normally). This project's sandboxed CI/learning
@@ -95,7 +89,6 @@ ollama:
     enabled: true
     size: 2Gi
     storageClassName: "standard"
-
 # Set type: ExternalName + externalName: host.docker.internal (and leave mssql.enabled above
 # as either true or false) to reproduce this phase's sandbox workaround: mssql running as a
 # plain `docker run` container OUTSIDE the cluster, with this Service just aliasing the
@@ -106,12 +99,10 @@ sandboxOverride:
   mssqlExternal:
     enabled: false
     externalName: "host.docker.internal"
-
 ingress:
   enabled: false
   className: "nginx"
   host: "dialogix.local"
-
 # Real values are NEVER meant to live in a committed values file — see secret.example.yaml's
 # equivalent warning. Leave these as empty placeholders here; supply real ones only via
 # `helm install --set secrets.jwtKey=... --set secrets.mssqlSaPassword=...` on the command
