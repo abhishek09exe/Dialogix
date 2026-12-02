@@ -6,12 +6,27 @@
 
 image:
   api:
+    # Pinned explicitly to "latest" here — NOT inherited from values.yaml's default — on
+    # purpose. Phase 12's CI workflow now bumps values.yaml's default image tags to this
+    # exact commit's SHA after every push (the classic GitOps "update the tag, commit it"
+    # step). That's exactly correct for a real cluster pulling from GHCR — but THIS sandbox's
+    # images only ever exist locally as "dialogix-api:latest" / "dialogix-frontend:ingress"
+    # (built + `kind load docker-image`'d by hand, never pushed anywhere, see Phase 9/10).
+    # Without this override, the next time CI's commit lands and ArgoCD re-syncs, it would
+    # try to run an image tag that was never loaded into this kind node at all — since
+    # pullPolicy is Never below, that would fail outright rather than silently falling back
+    # to anything. Pinning here keeps this sandbox stable and independent of CI's tag bumps.
+    tag: latest
     # kind load docker-image copies a locally-built image straight into the kind node's
     # container runtime — there's no registry pull involved at all, so pullPolicy must be
     # Never (asking Kubernetes to pull from anywhere would fail; the image simply "already
     # exists" on the node from Kubernetes' point of view).
     pullPolicy: Never
   frontend:
+    # See api.tag above for why this is pinned rather than inherited. "ingress" specifically
+    # (not "latest") because of the build-time VITE_API_BASE_URL difference from Phase 10 —
+    # this sandbox's Ingress setup needs the image built with an empty/relative API base URL.
+    tag: ingress
     pullPolicy: Never
 
 # This sandbox's Docker Desktop VM is hard-capped at ~1.9GB total, and kind's own control

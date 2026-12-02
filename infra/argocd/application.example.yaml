@@ -1,0 +1,54 @@
+# TEMPLATE ONLY — same philosophy as .env.example / secret.example.yaml /
+# terraform.tfvars.example: this file documents the Application object's shape with
+# placeholder secret values; the REAL application.yaml (gitignored, applied directly via
+# `kubectl apply`, never committed) holds actual values.
+#
+# This is the GitOps-era replacement for Phase 11's Terraform `helm_release` resource — an
+# ArgoCD `Application` is itself just another Kubernetes custom resource (a CRD, installed
+# alongside ArgoCD itself) that says "keep whatever's running in this namespace in sync with
+# this exact path, in this exact Git repo, at this exact revision." Unlike every previous
+# phase, THIS object is deliberately NOT applied from a local file path — `repoURL` below
+# points at the real GitHub remote, because ArgoCD's repo-server Pod clones it directly;
+# it has no access to, and no awareness of, this machine's local filesystem at all.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: dialogix
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/abhishek09exe/Dialogix.git
+    targetRevision: main
+    path: infra/helm/dialogix
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-dev.yaml
+      parameters:
+        - name: ingress.enabled
+          value: "true"
+        - name: secrets.jwtKey
+          value: "REPLACE_ME"
+        - name: secrets.mssqlSaPassword
+          value: "REPLACE_ME"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: dialogix
+  syncPolicy:
+    # automated + selfHeal is what makes this "GitOps" rather than just "a remote helm
+    # install": ArgoCD's application-controller continuously compares the live cluster state
+    # against this Git path (polls by default every ~3 minutes, or instantly via a webhook in
+    # a real setup) and reconciles ANY drift automatically — whether that drift is a new Git
+    # commit (the intended path) OR a manual `kubectl edit`/`helm upgrade` run directly
+    # against the cluster (selfHeal reverts that back to match Git, by design — Git, not the
+    # live cluster, is meant to be the single source of truth from this point on).
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      # Lets ArgoCD itself create the "dialogix" namespace on first sync — replacing both
+      # Phase 11's kubernetes_namespace resource AND the ownership conflict that resource
+      # caused, since ArgoCD is now the sole owner of the whole Application's lifecycle
+      # (namespace included), not two separate tools each managing one half of it.
+      - CreateNamespace=true
