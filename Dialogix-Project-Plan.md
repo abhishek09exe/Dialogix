@@ -119,10 +119,10 @@ A self-hosted chat app where:
 - [x] Store Terraform state locally (or a simple backend) — fine for a solo learning project
 
 ### Phase 12 — GitOps with ArgoCD
-- [ ] Install ArgoCD into the local cluster
-- [ ] Create an ArgoCD `Application` pointing at your repo's `/infra` (Helm chart) path
-- [ ] Enable auto-sync; make a small change (e.g., replica count) via Git, watch ArgoCD reconcile automatically
-- [ ] Wire CI: after image push, a step updates the image tag in the Helm values and commits — ArgoCD picks it up (classic GitOps loop)
+- [x] Install ArgoCD into the local cluster
+- [x] Create an ArgoCD `Application` pointing at your repo's `/infra` (Helm chart) path
+- [x] Enable auto-sync; make a small change (e.g., replica count) via Git, watch ArgoCD reconcile automatically
+- [x] Wire CI: after image push, a step updates the image tag in the Helm values and commits — ArgoCD picks it up (classic GitOps loop)
 
 ### Phase 13 — Observability & Security Basics
 - [ ] Serilog structured logging + `/health` and `/ready` endpoints wired to K8s probes

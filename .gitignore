@@ -50,6 +50,12 @@ infra/helm/**/*.tgz
 infra/k8s/**/secrets.yaml
 kubeconfig*
 
+## ---------- ArgoCD ----------
+# Same pattern as everywhere else: the real Application manifest (with real secret values as
+# helm parameters) is applied directly via `kubectl apply`, never committed — only the
+# placeholder template (application.example.yaml) is tracked.
+infra/argocd/application.yaml
+
 ## ---------- Helm (secret value overrides only — never the chart itself) ----------
 # Mirrors the same pattern as `.env`: real secret values for `helm install -f ...` are only
 # ever supplied via an untracked file like this or `--set`, never committed.
