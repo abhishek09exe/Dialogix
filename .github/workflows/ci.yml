@@ -86,10 +86,12 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      # Explicitly requesting write access to GitHub Packages for THIS job's GITHUB_TOKEN —
-      # an automatically-generated, short-lived token scoped to this one workflow run. No
-      # separate secret/password needs to be created or stored anywhere for this to work.
+      # "write" (not just "read") is required now — the last step in this job commits back
+      # to this same repo (see "Update Helm values" below), closing the GitOps loop from
+      # Phase 12: CI pushes an image -> CI commits the new tag into the Helm chart's
+      # values.yaml -> ArgoCD (watching this repo) picks up THAT commit and re-syncs the
+      # cluster, with no human running `kubectl`/`helm` by hand at any point in this chain.
+      contents: write
       packages: write
     steps:
       - name: Checkout repository
@@ -128,3 +130,33 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/dialogix-frontend:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # ------------------------------------------------------------------------------------
+      # The classic GitOps loop's missing link: after both images above are freshly built and
+      # pushed (tagged with this exact commit's SHA, an immutable reference — see Phase 8),
+      # update the Helm chart's own values.yaml to point at those SAME tags, and commit that
+      # change back to this repo. ArgoCD's Application (Phase 12) is watching this exact repo
+      # path — its next sync will deploy precisely the images this workflow run just built,
+      # with no human ever running `kubectl`/`helm`/`docker` by hand for a routine release.
+      #
+      # `yq` (not plain `sed`) is used deliberately: it understands YAML structure well
+      # enough to update exactly `.image.api.tag` / `.image.frontend.tag` by path, regardless
+      # of whatever the previous value was — and (being YAML-aware, not just text-matching)
+      # it preserves every explanatory comment already in values.yaml, instead of risking a
+      # blind text substitution corrupting or stripping them.
+      - name: Update Helm values image tags (GitOps trigger for ArgoCD)
+        run: |
+          sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
+          sudo chmod +x /usr/local/bin/yq
+          yq -i '.image.api.tag = "${{ github.sha }}"' infra/helm/dialogix/values.yaml
+          yq -i '.image.frontend.tag = "${{ github.sha }}"' infra/helm/dialogix/values.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add infra/helm/dialogix/values.yaml
+          # The `git diff --staged --quiet ||` guard skips an empty commit if, for whatever
+          # reason, the tags were already up to date — committing nothing is better than
+          # committing a no-op. [skip ci] is a GitHub Actions convention to prevent this
+          # commit from re-triggering this very workflow — though pushes authenticated with
+          # the default GITHUB_TOKEN already don't trigger other workflow runs by design,
+          # this is a second, explicit safeguard against an accidental infinite loop.
+          git diff --staged --quiet || (git commit -m "chore(ci): bump Helm image tags to ${{ github.sha }} [skip ci]" && git push)
