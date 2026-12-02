@@ -22,7 +22,7 @@ image:
 
 replicaCount:
   api: 1
-  frontend: 1
+  frontend: 2
   mssql: 1
   redis: 1
   ollama: 1
